@@ -1,17 +1,16 @@
 const jwt = require("jsonwebtoken");
 
-const SECRET_KEY = "your_secret_key"; // Replace with a secure key
+function verify(token) {
+  return jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] });
+}
 
-exports.authMiddleware = (req, res, next) => {
-    const token = req.header("Authorization");
-    
-    if (!token) return res.status(401).json({ error: "Access Denied: No Token" });
+function authMiddleware(req, res, next) {
+  try {
+    req.userId = verify(req.get("Authorization")?.replace(/^Bearer /, "")).userId;
+    next();
+  } catch {
+    res.status(401).json({ error: "Sign in again to continue." });
+  }
+}
 
-    try {
-        const decoded = jwt.verify(token.replace("Bearer ", ""), SECRET_KEY);
-        req.userId = decoded.userId;
-        next();
-    } catch (error) {
-        res.status(401).json({ error: "Invalid Token" });
-    }
-};
+module.exports = { verify, authMiddleware };

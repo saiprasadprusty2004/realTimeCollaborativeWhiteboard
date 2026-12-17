@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: sketchroom
+    runtime: node
+    plan: free
+    buildCommand: cd whiteboard-tutorial && npm ci --include=dev && npm run build && cd ../backend && npm ci --omit=dev
+    startCommand: node backend/server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: MONGODB_URI
+        sync: false

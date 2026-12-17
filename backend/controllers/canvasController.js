@@ -1,178 +1,72 @@
 const Canvas = require("../models/canvasModel");
 const User = require("../models/userModel");
-const mongoose = require("mongoose");
+const { canEdit, validBoard, validTitle, normalize } = require("../board");
+const denied = res => res.status(403).json({ error: "Board unavailable or access denied." });
 
-// Create a new canvas
 exports.createCanvas = async (req, res) => {
-    try {
-        const userId = req.userId; // Get the authenticated user ID
-
-        const newCanvas = new Canvas({
-            owner: userId,
-            shared: [],
-            elements: []
-        });
-
-        await newCanvas.save();
-        res.status(201).json({ message: "Canvas created successfully", canvasId: newCanvas._id });
-    } catch (error) {
-        res.status(500).json({ error: "Failed to create canvas", details: error.message });
-    }
-};
-
-// Update an existing canvas (when elements are drawn)
-exports.updateCanvas = async (req, res) => {
-    try {
-        const { canvasId, elements } = req.body;
-        const userId = req.userId;
-        console.log("canvas id ", canvasId)
-
-        const canvas = await Canvas.findById(canvasId);
-        if (!canvas) {
-            return res.status(404).json({ error: "Canvas not found" });
-        }
-
-        // Ensure only the owner or shared users can update
-        if (canvas.owner.toString() !== userId && !canvas.shared.includes(userId)) {
-            return res.status(403).json({ error: "Unauthorized to update this canvas" });
-        }
-
-        canvas.elements = elements;
-        await canvas.save();
-
-        console.log("saved")
-
-        res.json({ message: "Canvas updated successfully" });
-    } catch (error) {
-        res.status(500).json({ error: "Failed to update canvas", details: error.message });
-    }
-};
-
-// Load a canvas
-exports.loadCanvas = async (req, res) => {
-    try {
-        const canvasId = req.params.id;
-        const userId = req.userId;
-
-        const canvas = await Canvas.findById(canvasId);
-        if (!canvas) {
-            return res.status(404).json({ error: "Canvas not found" });
-        }
-
-        // Ensure only the owner or shared users can access it
-        if (canvas.owner.toString() !== userId && !canvas.shared.includes(userId)) {
-            return res.status(403).json({ error: "Unauthorized to access this canvas" });
-        }
-
-        res.json(canvas);
-    } catch (error) {
-        res.status(500).json({ error: "Failed to load canvas", details: error.message });
-    }
-};
-
-
-exports.shareCanvas = async (req, res) => {
-    try {
-        const { email } = req.body; 
-        const canvasId = req.params.id;
-        const userId = req.userId; 
-
-        // Find the user by email
-        const userToShare = await User.findOne({ email });
-        if (!userToShare) {
-            return res.status(404).json({ error: "User with this email not found" });
-        }
-
-        const canvas = await Canvas.findById(canvasId);
-        if (!canvas) {
-            return res.status(404).json({ error: "Canvas not found" });
-        }
-
-        if (canvas.owner.toString() !== userId) {
-            return res.status(403).json({ error: "Only the owner can share this canvas" });
-        }
-
-        // Ensure the shared userId is an ObjectId
-        const sharedUserId = new mongoose.Types.ObjectId(userToShare._id);
-
-        // Prevent adding the owner to shared list
-        if (canvas.owner.toString() === sharedUserId.toString()) {
-            return res.status(400).json({ error: "Owner cannot be added to shared list" });
-        }
-
-        // Check if the user is already in the shared array
-        const alreadyShared = canvas.shared.some(id => id.toString() === sharedUserId.toString());
-        if (alreadyShared) {
-            return res.status(400).json({ error: "Already shared with user" });
-        }
-
-        // Add user to shared list
-        canvas.shared.push(sharedUserId);
-        await canvas.save();
-
-        res.json({ message: "Canvas shared successfully" });
-    } catch (error) {
-        res.status(500).json({ error: "Failed to share canvas", details: error.message });
-    }
-};
-
-
-// Unshare canvas from a user
-exports.unshareCanvas = async (req, res) => {
-    try {
-        const { userIdToRemove } = req.body;
-        const canvasId = req.params.id;
-        const userId = req.userId;
-
-        const canvas = await Canvas.findById(canvasId);
-        if (!canvas) {
-            return res.status(404).json({ error: "Canvas not found" });
-        }
-
-        if (canvas.owner.toString() !== userId) {
-            return res.status(403).json({ error: "Only the owner can unshare this canvas" });
-        }
-
-        canvas.shared = canvas.shared.filter(id => id.toString() !== userIdToRemove);
-        await canvas.save();
-
-        res.json({ message: "Canvas unshared successfully" });
-    } catch (error) {
-        res.status(500).json({ error: "Failed to unshare canvas", details: error.message });
-    }
-};
-
-exports.deleteCanvas = async (req, res) => {
-    try {
-        const canvasId = req.params.id;
-        const userId = req.userId;
-
-        const canvas = await Canvas.findById(canvasId);
-        if (!canvas) {
-            return res.status(404).json({ error: "Canvas not found" });
-        }
-
-        if (canvas.owner.toString() !== userId) {
-            return res.status(403).json({ error: "Only the owner can delete this canvas" });
-        }
-
-        await Canvas.findByIdAndDelete(canvasId);
-        res.json({ message: "Canvas deleted successfully" });
-    } catch (error) {
-        res.status(500).json({ error: "Failed to delete canvas", details: error.message });
-    }
+  const { title = "Untitled board", elements = [] } = req.body;
+  if (!validTitle(title) || !validBoard(elements)) {
+    return res.status(400).json({ error: "Invalid title or drawing. Boards can hold up to 800 KB." });
+  }
+  const board = await Canvas.create({ owner: req.userId, title, elements });
+  res.status(201).json({ canvasId: board.id });
 };
 
 exports.getUserCanvases = async (req, res) => {
-    try {
-        const userId = req.userId;
+  const user = req.userId;
+  res.json(await Canvas.find({ $or: [{ owner: user }, { shared: user }] })
+    .select("title owner createdAt").sort({ createdAt: -1 }));
+};
 
-        const canvases = await Canvas.find({
-            $or: [{ owner: userId }, { shared: userId }]
-        }).sort({ createdAt: -1 });
+exports.loadCanvas = async (req, res) => {
+  const board = await Canvas.findOne(canEdit(req.params.id, req.userId)).lean();
+  if (!board) return denied(res);
+  board.elements = normalize(board.elements);
+  res.json(board);
+};
 
-        res.json(canvases);
-    } catch (error) {
-        res.status(500).json({ error: "Failed to fetch canvases", details: error.message });
-    }
+exports.rename = async (req, res) => {
+  if (!validTitle(req.body.title)) return res.status(400).json({ error: "Invalid title." });
+  const board = await Canvas.findOneAndUpdate({ _id: req.params.id, owner: req.userId },
+    { title: req.body.title.trim() }, { returnDocument: "after" });
+  if (!board) return denied(res);
+  req.app.locals.io.to(board.id).emit("title", board.title);
+  res.json({ title: board.title });
+};
+
+exports.shareCanvas = async (req, res) => {
+  const { email } = req.body;
+  const filter = { _id: req.params.id, owner: req.userId };
+  if (!await Canvas.exists(filter)) return denied(res);
+  const user = typeof email === "string" && (await User.findOne({ email: email.trim() }) ||
+    await User.findOne({ email: email.trim().toLowerCase() }));
+  if (!user) return res.status(404).json({ error: "Ask them to register first." });
+  if (user.id === req.userId) return res.status(400).json({ error: "You already own this board." });
+  await Canvas.updateOne(filter, { $addToSet: { shared: user._id } });
+  res.json({ message: "Access granted." });
+};
+
+exports.members = async (req, res) => {
+  const board = await Canvas.findOne({ _id: req.params.id, owner: req.userId })
+    .select("shared").populate("shared", "email");
+  if (!board) return denied(res);
+  res.json(board.shared);
+};
+
+exports.unshareCanvas = async (req, res) => {
+  const member = req.body.userIdToRemove;
+  if (typeof member !== "string" || !/^[a-f0-9]{24}$/.test(member)) return denied(res);
+  const board = await Canvas.findOneAndUpdate({ _id: req.params.id, owner: req.userId },
+    { $pull: { shared: member } });
+  if (!board) return denied(res);
+  const sockets = await req.app.locals.io.in(board.id).fetchSockets();
+  for (const socket of sockets) if (socket.data.user === member) socket.disconnect(true);
+  res.json({ message: "Access removed." });
+};
+
+exports.deleteCanvas = async (req, res) => {
+  const board = await Canvas.findOneAndDelete({ _id: req.params.id, owner: req.userId });
+  if (!board) return denied(res);
+  req.app.locals.io.in(board.id).disconnectSockets();
+  res.json({ message: "Board deleted." });
 };

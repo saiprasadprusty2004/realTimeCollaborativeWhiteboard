@@ -1,27 +1,17 @@
 const mongoose = require("mongoose");
-const bcrypt = require("bcrypt");
+const bcrypt = require("bcryptjs");
 
-const userSchema = new mongoose.Schema({
-    email: { type: String, required: true, unique: true },
-    password: { type: String, required: true },
+const schema = new mongoose.Schema({
+  email: { type: String, required: true, unique: true, trim: true },
+  password: { type: String, required: true, select: false }
 });
 
-// Encrypt password before saving
-userSchema.pre("save", async function (next) {
-    if (!this.isModified("password")) return next();
-
-    try {
-        const salt = await bcrypt.genSalt(10);
-        this.password = await bcrypt.hash(this.password, salt);
-        next();
-    } catch (error) {
-        next(error);
-    }
+schema.pre("save", async function () {
+  if (this.isModified("password")) this.password = await bcrypt.hash(this.password, 12);
 });
 
-// Compare hashed password
-userSchema.methods.comparePassword = async function (enteredPassword) {
-    return bcrypt.compare(enteredPassword, this.password);
+schema.methods.comparePassword = function (password) {
+  return bcrypt.compare(password, this.password);
 };
 
-module.exports = mongoose.model("User", userSchema);
+module.exports = mongoose.model("User", schema);

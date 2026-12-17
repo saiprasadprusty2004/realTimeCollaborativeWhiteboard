@@ -1,17 +1,11 @@
 const mongoose = require("mongoose");
-require("dotenv").config();
 
-const connectDB = async () => {
-    try {
-        await mongoose.connect("mongodb+srv://sks372000:board123@cluster0.vs5zj.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0", {
-            useNewUrlParser: true,
-            useUnifiedTopology: true,
-        });
-        console.log("✅ MongoDB Connected");
-    } catch (error) {
-        console.error("❌ MongoDB Connection Failed:", error.message);
-        process.exit(1);
-    }
-};
+async function connectDB() {
+  const { MONGODB_URI, JWT_SECRET } = process.env;
+  if (!MONGODB_URI || !JWT_SECRET || JWT_SECRET.length < 32) {
+    throw new Error("Set MONGODB_URI and a random JWT_SECRET of at least 32 characters.");
+  }
+  await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
+}
 
 module.exports = connectDB;
