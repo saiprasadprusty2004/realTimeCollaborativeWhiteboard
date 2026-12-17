@@ -18,7 +18,7 @@ function createServer() {
   app.use("/api/users", require("./routes/userRoutes"));
   app.use("/api/canvas", require("./routes/canvasRoutes"));
   app.use("/api", (_, res) => res.status(404).json({ error: "Invalid route." }));
-  const dist = path.join(__dirname, "../whiteboard-tutorial/dist");
+  const dist = path.join(__dirname, "../frontend/dist");
   app.use(express.static(dist));
   app.get("/{*path}", (_, res) => res.sendFile(path.join(dist, "index.html")));
   app.use((err, req, res, next) => {

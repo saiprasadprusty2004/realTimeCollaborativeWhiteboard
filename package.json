@@ -2,8 +2,8 @@
   "name": "sketchroom-app",
   "private": true,
   "scripts": {
-    "setup": "cd whiteboard-tutorial && npm ci && cd ../backend && npm ci",
-    "build": "cd whiteboard-tutorial && npm run build",
+    "setup": "cd frontend && npm ci && cd ../backend && npm ci",
+    "build": "cd frontend && npm run build",
     "start": "node backend/server.js",
     "test": "cd backend && npm test"
   }

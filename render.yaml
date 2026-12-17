@@ -3,7 +3,7 @@ services:
     name: sketchroom
     runtime: node
     plan: free
-    buildCommand: cd whiteboard-tutorial && npm ci --include=dev && npm run build && cd ../backend && npm ci --omit=dev
+    buildCommand: cd frontend && npm ci --include=dev && npm run build && cd ../backend && npm ci --omit=dev
     startCommand: node backend/server.js
     healthCheckPath: /healthz
     envVars:

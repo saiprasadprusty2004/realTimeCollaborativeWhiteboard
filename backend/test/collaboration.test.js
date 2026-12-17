@@ -56,7 +56,7 @@ test("local database, REST and two Socket.IO editors", {
   const guest = await register("guest@example.com");
   const login = await request("users/login",null,"POST",{email:owner.email,password:"test-password"});
   assert.equal(login.id,owner.id);
-  const { starter } = await import("../../whiteboard-tutorial/src/starter.js");
+  const { starter } = await import("../../frontend/src/starter.js");
   const { canvasId:id } = await request("canvas/create",owner,"POST",starter,201);
   const load = "canvas/load/"+id;
   await request(load,guest,"GET",undefined,403);

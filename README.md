@@ -16,7 +16,7 @@ npm start
 
 Open [localhost:5000](http://127.0.0.1:5000). The database must be running at the configured address. For persistent settings, copy [backend/.env.example](backend/.env.example) to `backend/.env.local` and fill in the URI and a random signing key. Keep the key private. Changing it signs everyone out.
 
-For live frontend development, keep the backend running on port 5000 and run `npm start` in `whiteboard-tutorial` in another terminal. Vite proxies the API and Socket.IO. The guest editor also works with just Vite.
+For live frontend development, keep the backend running on port 5000 and run `npm start` in `frontend` in another terminal. Vite proxies the API and Socket.IO. The guest editor also works with just Vite.
 
 ## Use the board
 
