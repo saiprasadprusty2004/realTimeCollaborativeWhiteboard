@@ -4,7 +4,7 @@ const http = require("node:http");
 const mongoose = require("mongoose");
 const express = require("express");
 const { Server } = require("socket.io");
-const connectDB = require("./config/db");
+const { connectDB } = require("./config/db");
 const Canvas = require("./models/canvasModel");
 const { verify } = require("./middlewares/authMiddleware");
 const { canEdit, edit, normalize } = require("./board");
@@ -92,8 +92,8 @@ if (require.main === module) {
     const port = process.env.PORT || 5000;
     const host = process.env.NODE_ENV === "production" ? "0.0.0.0" : "127.0.0.1";
     createServer().server.listen(port, host, () => console.log("Whiteboard on port", port));
-  }).catch(() => {
-    console.error("Check MONGODB_URI, JWT_SECRET (at least 32 characters), and database access.");
+  }, error => {
+    console.error(error.message);
     process.exit(1);
   });
 }
